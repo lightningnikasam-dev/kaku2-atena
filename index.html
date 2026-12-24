@@ -122,7 +122,7 @@
   .scaler { position: relative; flex: none; }
   .envelope {
     position: absolute; top: 0; left: 0;
-    width: 240mm; height: 332mm;
+    width: var(--env-w, 240mm); height: var(--env-h, 330mm);
     background: #fff; color: #000; overflow: hidden;
     box-shadow: 0 4px 24px rgba(0,0,0,.25);
     transform-origin: top left;
@@ -137,6 +137,12 @@
     position: absolute; left: 16mm; top: 12mm;
     writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap;
     font-size: 4.8mm; letter-spacing: .9mm; color: #9a9a9a;
+  }
+  /* plain outline marking the pre-printed 通信事務郵便 position;
+     shown only in test print (no text, no fill) */
+  .g-tsushin-box {
+    display: none; position: absolute; left: 13.5mm; top: 10mm;
+    width: 9mm; height: 38mm;
   }
   .g-box {
     position: absolute; border: .45mm solid rgba(185,28,28,.55);
@@ -203,30 +209,53 @@
   .test-guides .center-v { position: absolute; left: 50%; top: 0; bottom: 0; border-left: .3mm dashed #bbb; }
   .test-guides .center-h { position: absolute; top: 50%; left: 0; right: 0; border-top: .3mm dashed #bbb; }
   .test-guides .t-label {
-    position: absolute; top: 9.5mm; left: 0; right: 0; text-align: center;
+    position: absolute; top: 16mm; left: 0; right: 0; text-align: center;
     font-size: 5mm; color: #888; letter-spacing: 1mm;
+  }
+  .test-guides .top-mark {
+    position: absolute; top: 2.5mm; left: 50%; transform: translateX(-50%);
+    border: .6mm solid #444; border-radius: 2mm; padding: 1.2mm 5mm;
+    font-size: 6.5mm; font-weight: 700; color: #222; letter-spacing: 1mm;
+    white-space: nowrap; background: #fff;
   }
 
   /* ---------- print ---------- */
-  @page { size: 240mm 332mm; margin: 0; }
+  /* default = measured envelope 240x330mm; JS injects an updated @page
+     rule when the 封筒サイズ setting changes */
+  @page { size: 240mm 330mm; margin: 0; }
   @media print {
     body { background: #fff; height: auto; overflow: visible; display: block; padding: 0; }
     .toolbar, .form-col, .adjust { display: none !important; }
     main { display: block; }
     .preview-col { display: block; }
     .stage { background: #fff; padding: 0; overflow: visible; display: block; }
-    .scaler { width: 240mm !important; height: 332mm !important; }
+    .scaler { width: var(--env-w, 240mm) !important; height: var(--env-h, 330mm) !important; }
     .envelope { transform: none !important; box-shadow: none; }
-    .guides, .test-guides, .ph, .ph-digit { display: none !important; }
+    /* Pre-printed envelope artwork (通信事務郵便 / JP POST 郵便局 logo /
+       red band) is screen-preview guide only. It must never reach paper:
+       hide the guide layer AND each text/logo element with display:none
+       in every print mode, normal and test alike. */
+    .guides, .test-guides, .ph, .ph-digit,
+    .g-tsushin, .g-logo, .g-band-note { display: none !important; }
+    /* Test print: light outline guides only — postal-box outlines, a plain
+       rectangle where 通信事務郵便 sits, the band's top edge, centre marks
+       and the ↑ 上 mark. No guide text, no logo, no red/filled band. */
     body.test-print .guides { display: block !important; }
+    body.test-print .g-tsushin,
+    body.test-print .g-logo,
+    body.test-print .g-band-note { display: none !important; }
+    body.test-print .g-tsushin-box {
+      display: block !important; background: none !important;
+      border: .35mm dashed #aaa;
+    }
     body.test-print .test-guides { display: block; }
     body.test-print .ph { display: inline !important; color: #bbb; }
     body.test-print .ph-digit { display: block !important; color: #bbb; }
-    body.test-print .g-tsushin { color: #aaa; }
-    body.test-print .g-box { border-color: #aaa; background: none; }
+    body.test-print .g-box { border-color: #aaa; background: none !important; }
     body.test-print .g-hyphen { background: #aaa; }
-    body.test-print .g-band { background: none; border-top: .4mm dashed #aaa; }
-    body.test-print .g-logo, body.test-print .g-band-note { color: #aaa; }
+    body.test-print .g-band {
+      background: none !important; border-top: .4mm dashed #aaa;
+    }
   }
 </style>
 </head>
@@ -234,7 +263,7 @@
 
 <header class="toolbar">
   <div class="ttl">📮 角2封筒 宛名印刷
-    <small>角形2号（240×332mm）・縦書き・印刷済み封筒用・1件ずつ</small>
+    <small><span id="sizeLabel">実測 240×330mm</span>・縦書き・印刷済み封筒用・1件ずつ</small>
   </div>
   <button type="button" class="btn btn-test" id="btnTest">📐 テスト印刷（位置確認）</button>
   <button type="button" class="btn btn-print" id="btnPrint">🖨️ 印刷</button>
@@ -308,6 +337,35 @@
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend>✉️ 封筒サイズ</legend>
+      <div class="row">
+        <div class="field">
+          <label for="sizePreset">サイズ</label>
+          <select id="sizePreset">
+            <option value="measured" selected>実測 240×330mm（初期値）</option>
+            <option value="kaku2">角形2号 240×332mm</option>
+            <option value="kaku3">角形3号 216×277mm</option>
+            <option value="kaku4">角形4号 197×267mm</option>
+            <option value="kaku5">角形5号 190×240mm</option>
+            <option value="kaku6">角形6号 162×229mm</option>
+            <option value="custom">カスタム（下で入力）</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="sizeW">横（mm）</label>
+          <input id="sizeW" type="number" inputmode="decimal" min="80" max="500" step="0.5" value="240">
+        </div>
+        <div class="field">
+          <label for="sizeH">縦（mm）</label>
+          <input id="sizeH" type="number" inputmode="decimal" min="80" max="600" step="0.5" value="330">
+        </div>
+      </div>
+      <p class="save-note" style="margin:.45rem 0 0">サイズが合わないときは封筒を実測して（横×縦mm）ここに合わせ、プリンターの用紙設定も同じサイズにしてください。設定はこのブラウザに保存されます。</p>
+    </fieldset>
+
     <div class="form-foot">
       <button type="button" class="btn-clear" id="btnClear">🧹 宛先を消す</button>
       <p class="save-note">入力内容（宛先・位置設定）はこのブラウザにだけ保存されます。差出人・通信事務郵便・ロゴは封筒に印刷済みのため印刷しません。<span id="saveState"></span></p>
@@ -318,12 +376,11 @@
     <details class="howto">
       <summary>🖨️ 印刷のしかた・位置合わせ</summary>
       <ol>
-        <li>プリンターの用紙サイズを<b>角形2号（240×332mm）</b>にし、拡大・縮小なし（100%）・余白なしに近い設定にします。</li>
-        <li>封筒のセット向きはプリンターの説明書の封筒セット方法に従ってください。</li>
-        <li>まず<b>「テスト印刷」</b>を普通紙に出し、実物の封筒と重ねて、郵便番号の数字が赤い枠の中に入るか確認します。</li>
-        <li>数字だけずれている場合は<b>「郵便番号調整」</b>の上下・左右・間隔で合わせます。全体がずれている場合は<b>「全体調整」</b>の上下・左右で合わせます（設定は保存されます）。</li>
-        <li>位置が合ったら封筒をセットして「印刷」します。印刷されるのは郵便番号・住所・宛名・部署・表記・任意文章だけで、黒一色です。</li>
-        <li>この画面で印刷できない場合は、ブラウザで開き直して印刷してください。</li>
+        <li>封筒は<b>手差しトレイに縦向き（長辺が縦）</b>でセットします。</li>
+        <li>プリンターの用紙設定は<b>240×330mmのカスタムサイズ</b>（なければ角形2号）・<b>縦向き・手差し</b>にし、倍率は<b>「実際のサイズ／100%」</b>（「用紙に合わせる」フィットはオフ）にします。フィットが入ると、わずかなサイズ差でも全体が縮小・拡大されて位置がずれます。</li>
+        <li>印刷サイズが封筒と合わないときは、封筒を<b>実測（横×縦mm）</b>して「封筒サイズ」に合わせ、プリンターの用紙設定も同じサイズにしてください。</li>
+        <li>まず<b>「テスト印刷」</b>で上下（「↑ 上」マークが封筒の上辺）と郵便番号枠の位置を確認します。<b>逆さまに出たら、封筒を180度回してセットし直して</b>ください。テスト印刷でも「通信事務郵便」や下の「JP POST 郵便局」・赤帯は印刷されず、位置を示す薄い枠だけが出ます（画面プレビューの表示はガイドです）。</li>
+        <li>ずれたら<b>「全体調整」</b>（全体の上下・左右）と<b>「郵便番号調整」</b>（数字の上下・左右・間隔）で合わせます（設定は保存されます）。位置が合ったら「印刷」します。印刷されるのは郵便番号・住所・宛名・部署・表記・任意文章だけで、黒一色です。「通信事務郵便」・ロゴ・赤帯・郵便番号の枠は封筒に印刷済みのため、こちらからは印刷しません。</li>
       </ol>
     </details>
   </section>
@@ -365,6 +422,7 @@
       <div class="scaler" id="scaler">
         <div class="envelope" id="envelope">
           <div class="guides" aria-hidden="true">
+            <div class="g-tsushin-box"></div>
             <div class="g-tsushin">通信事務郵便</div>
             <div id="gPostal"></div>
             <div class="g-band">
@@ -386,6 +444,7 @@
             <div class="center-v"></div><div class="center-h"></div>
             <div class="corner c-tl"></div><div class="corner c-tr"></div>
             <div class="corner c-bl"></div><div class="corner c-br"></div>
+            <div class="top-mark">↑ 上</div>
             <div class="t-label">テスト印刷（位置確認用）</div>
           </div>
         </div>
@@ -398,11 +457,22 @@
 (function () {
   "use strict";
   var MM = 96 / 25.4;                 // CSS px per mm
-  var ENV_W = 240 * MM, ENV_H = 332 * MM;
   var LS_KEY = "kaku2-envelope-v1";
 
-  /* assumed pre-printed postal boxes (from the envelope photo; adjustable) */
-  var P_LEFT = 134, P_TOP = 13, P_BOX_W = 10, P_BOX_H = 13;
+  /* envelope sizes; default is the measured real envelope 240x330mm */
+  var SIZE_PRESETS = {
+    measured: { w: 240, h: 330, label: "実測 240×330mm" },
+    kaku2: { w: 240, h: 332, label: "角形2号 240×332mm" },
+    kaku3: { w: 216, h: 277, label: "角形3号 216×277mm" },
+    kaku4: { w: 197, h: 267, label: "角形4号 197×267mm" },
+    kaku5: { w: 190, h: 240, label: "角形5号 190×240mm" },
+    kaku6: { w: 162, h: 229, label: "角形6号 162×229mm" }
+  };
+
+  /* assumed pre-printed postal boxes (from the envelope photo; adjustable).
+     Anchored from the top-right corner: on a 240mm-wide envelope the first
+     box starts at 134mm, i.e. 106mm from the right edge. */
+  var P_TOP = 13, P_BOX_W = 10, P_BOX_H = 13;
   var P_PITCH_DEF = 11.8, P_HYPHEN = 3.5;   // extra gap after the 3rd digit
 
   function $(id) { return document.getElementById(id); }
@@ -419,12 +489,15 @@
     adjPXRange: $("adjPXRange"), adjPXNum: $("adjPXNum"),
     adjPYRange: $("adjPYRange"), adjPYNum: $("adjPYNum"),
     adjPitchRange: $("adjPitchRange"), adjPitchNum: $("adjPitchNum"),
-    warn: $("warn"), undoBar: $("undoBar"), saveState: $("saveState")
+    warn: $("warn"), undoBar: $("undoBar"), saveState: $("saveState"),
+    sizePreset: $("sizePreset"), sizeW: $("sizeW"), sizeH: $("sizeH"),
+    sizeLabel: $("sizeLabel")
   };
 
   var state = {
     recipient: { postal: "", addr1: "", addr2: "", name: "", dept: "", honor: "御中", hyoki: "", note: "" },
     kanji: true,
+    size: { preset: "measured", w: 240, h: 330 },
     adjust: { dx: 0, dy: 0, fsz: 100, pdx: 0, pdy: 0, pitch: P_PITCH_DEF }
   };
 
@@ -437,6 +510,16 @@
       var saved = JSON.parse(raw);
       if (saved.recipient) for (var k in state.recipient) if (typeof saved.recipient[k] === "string") state.recipient[k] = saved.recipient[k];
       if (typeof saved.kanji === "boolean") state.kanji = saved.kanji;
+      /* a size the user deliberately set is kept; fresh users (no saved
+         size) get the measured 240x330mm default above */
+      if (saved.size && (SIZE_PRESETS[saved.size.preset] || saved.size.preset === "custom") &&
+          isFinite(saved.size.w) && isFinite(saved.size.h)) {
+        state.size = {
+          preset: saved.size.preset,
+          w: clamp(saved.size.w, 80, 500),
+          h: clamp(saved.size.h, 80, 600)
+        };
+      }
       if (saved.adjust) {
         var a = saved.adjust;
         if (isFinite(a.dx)) state.adjust.dx = clamp(a.dx, -20, 20);
@@ -544,7 +627,43 @@
 
   /* ---------- postal guides + digits ---------- */
   function boxLeft(i, pitch) {
-    return P_LEFT + i * pitch + (i >= 3 ? P_HYPHEN : 0);
+    var left = state.size.w - 106;    // anchored from the right edge
+    return left + i * pitch + (i >= 3 ? P_HYPHEN : 0);
+  }
+
+  /* ---------- envelope size ---------- */
+  var pageStyle = document.createElement("style");
+  pageStyle.id = "pageSizeStyle";
+  document.head.appendChild(pageStyle);
+
+  function sizeLabelText() {
+    var p = SIZE_PRESETS[state.size.preset];
+    if (p && p.w === state.size.w && p.h === state.size.h) return p.label;
+    return "カスタム " + state.size.w + "×" + state.size.h + "mm";
+  }
+  function applySize() {
+    var w = state.size.w, h = state.size.h;
+    document.documentElement.style.setProperty("--env-w", w + "mm");
+    document.documentElement.style.setProperty("--env-h", h + "mm");
+    pageStyle.textContent = "@page { size: " + w + "mm " + h + "mm; margin: 0; }";
+    els.sizeLabel.textContent = sizeLabelText();
+    buildGuides();
+  }
+  /* column geometry for the current height: tops scale with the envelope,
+     columns end 58mm above the bottom edge (above the pre-printed band),
+     matching the original 240x332 layout at that size */
+  function layout() {
+    var h = state.size.h, bottom = h - 58;
+    var addrTop = 44 * h / 332, nameTop = 70 * h / 332;
+    var deptTop = 106 * h / 332, hyokiTop = 178 * h / 332;
+    return {
+      addrTop: addrTop, addrH: bottom - addrTop,
+      nameTop: nameTop, nameH: bottom - nameTop,
+      deptTop: deptTop, deptH: bottom - deptTop,
+      hyokiTop: hyokiTop,
+      noteH: Math.max(40, h - 106),
+      noteHyokiH: Math.max(24, hyokiTop - 62)
+    };
   }
   function buildGuides() {
     var html = "";
@@ -574,6 +693,13 @@
   /* ---------- render ---------- */
   function render() {
     var r = state.recipient, a = state.adjust;
+    var L = layout();
+
+    els.envAddr1.style.top = L.addrTop + "mm"; els.envAddr1.style.height = L.addrH + "mm";
+    els.envAddr2.style.top = L.addrTop + "mm"; els.envAddr2.style.height = L.addrH + "mm";
+    els.envName.style.top = L.nameTop + "mm"; els.envName.style.height = L.nameH + "mm";
+    els.envDept.style.top = L.deptTop + "mm"; els.envDept.style.height = L.deptH + "mm";
+    els.envHyoki.style.top = L.hyokiTop + "mm";
 
     renderPostal();
 
@@ -585,10 +711,10 @@
     if (addrCols.length === 0) {
       els.envAddr1.innerHTML = '<span class="ph">住所</span>';
       els.envAddr2.innerHTML = "";
-      applyColumn(els.envAddr1, columnSize(7.5, 230, 1.45, 0.4, 2), 1.45, 0.4);
+      applyColumn(els.envAddr1, columnSize(7.5, L.addrH, 1.45, 0.4, 2), 1.45, 0.4);
     } else {
       var maxUnits = Math.max.apply(null, addrCols.map(countUnits));
-      var addrSize = columnSize(7.5, 230, 1.45, 0.4, maxUnits);
+      var addrSize = columnSize(7.5, L.addrH, 1.45, 0.4, maxUnits);
       els.envAddr1.innerHTML = verticalHTML(addrCols[0]);
       applyColumn(els.envAddr1, addrSize, 1.45, 0.4);
       els.envAddr2.innerHTML = addrCols[1] ? verticalHTML(addrCols[1]) : "";
@@ -599,17 +725,17 @@
     if (r.name.trim() !== "") {
       var nameText = r.name + (r.honor ? "　" + r.honor : "");
       els.envName.innerHTML = verticalHTML(nameText);
-      applyColumn(els.envName, columnSize(13, 204, 1.3, 0.8, countUnits(nameText)), 1.3, 0.8);
+      applyColumn(els.envName, columnSize(13, L.nameH, 1.3, 0.8, countUnits(nameText)), 1.3, 0.8);
     } else {
       els.envName.innerHTML = '<span class="ph">宛名</span>';
-      applyColumn(els.envName, columnSize(13, 204, 1.3, 0.8, 2), 1.3, 0.8);
+      applyColumn(els.envName, columnSize(13, L.nameH, 1.3, 0.8, 2), 1.3, 0.8);
     }
 
     // department: smaller column left of the name
     if (r.dept.trim() !== "") {
       els.envDept.innerHTML = verticalHTML(r.dept);
       els.envDept.style.display = "block";
-      applyColumn(els.envDept, columnSize(7.5, 168, 1.4, 0.5, countUnits(r.dept)), 1.4, 0.5);
+      applyColumn(els.envDept, columnSize(7.5, L.deptH, 1.4, 0.5, countUnits(r.dept)), 1.4, 0.5);
     } else {
       els.envDept.innerHTML = "";
       els.envDept.style.display = "none";
@@ -623,7 +749,7 @@
         return line === "" ? "　" : verticalHTML(line);
       }).join("<br>");
       els.envNote.style.display = "block";
-      var noteAvail = r.hyoki ? 116 : 226; // stop above the 表記 box / red band
+      var noteAvail = r.hyoki ? L.noteHyokiH : L.noteH; // stop above the 表記 box / red band
       els.envNote.style.height = noteAvail + "mm";
       var noteUnits = Math.max.apply(null, noteLines.map(countUnits).concat([1]));
       var noteSize = columnSize(7, noteAvail, 1.45, 0.4, noteUnits);
@@ -651,16 +777,17 @@
 
   /* ---------- preview scaling (print uses scale 1 via @media print) ---------- */
   function fitPreview() {
+    var envW = state.size.w * MM, envH = state.size.h * MM;
     var availW = els.stage.clientWidth - 32;
-    var scale = availW / ENV_W;
+    var scale = availW / envW;
     if (window.innerWidth > 900) {
       var availH = els.stage.clientHeight - 32;
-      if (availH > 0) scale = Math.min(scale, availH / ENV_H);
+      if (availH > 0) scale = Math.min(scale, availH / envH);
     }
     scale = Math.max(scale, 0.05);
     els.envelope.style.transform = "scale(" + scale + ")";
-    els.scaler.style.width = (ENV_W * scale) + "px";
-    els.scaler.style.height = (ENV_H * scale) + "px";
+    els.scaler.style.width = (envW * scale) + "px";
+    els.scaler.style.height = (envH * scale) + "px";
   }
 
   /* ---------- form <-> state ---------- */
@@ -678,6 +805,9 @@
     els.adjPXRange.value = a.pdx; els.adjPXNum.value = a.pdx;
     els.adjPYRange.value = a.pdy; els.adjPYNum.value = a.pdy;
     els.adjPitchRange.value = a.pitch; els.adjPitchNum.value = a.pitch;
+    els.sizePreset.value = state.size.preset;
+    els.sizeW.value = state.size.w;
+    els.sizeH.value = state.size.h;
   }
 
   function readForm() {
@@ -710,6 +840,46 @@
     if (formatted !== els.rPostal.value) els.rPostal.value = formatted;
     onInput();
   });
+
+  /* ---------- envelope size controls ---------- */
+  function onSizeChanged() {
+    applySize();
+    render();
+    fitPreview();
+    save();
+  }
+  els.sizePreset.addEventListener("change", function () {
+    var preset = els.sizePreset.value;
+    state.size.preset = preset;
+    if (SIZE_PRESETS[preset]) {
+      state.size.w = SIZE_PRESETS[preset].w;
+      state.size.h = SIZE_PRESETS[preset].h;
+      els.sizeW.value = state.size.w;
+      els.sizeH.value = state.size.h;
+    }
+    onSizeChanged();
+  });
+  function bindSizeInput(el, key, lo, hi) {
+    el.addEventListener("input", function () {
+      var v = parseFloat(el.value);
+      if (!isFinite(v) || v < lo || v > hi) return; // wait for a complete value
+      state.size[key] = v;
+      state.size.preset = "custom";
+      els.sizePreset.value = "custom";
+      onSizeChanged();
+    });
+    el.addEventListener("change", function () {
+      var v = parseFloat(el.value);
+      if (!isFinite(v)) { el.value = state.size[key]; return; }
+      state.size[key] = clamp(v, lo, hi);
+      el.value = state.size[key];
+      state.size.preset = "custom";
+      els.sizePreset.value = "custom";
+      onSizeChanged();
+    });
+  }
+  bindSizeInput(els.sizeW, "w", 80, 500);
+  bindSizeInput(els.sizeH, "h", 80, 600);
 
   /* ---------- adjustment controls ---------- */
   function bindAdjust(rangeEl, numEl, key, lo, hi) {
@@ -774,15 +944,25 @@
       return;
     }
     hideWarn();
+    testPrintArmed = false;
     document.body.classList.remove("test-print");
     window.print();
   });
+  /* Only the テスト印刷 button may enable test guides. A plain browser
+     print (Ctrl+P / menu) is always a normal print, even if a previous
+     test-print class somehow lingered. */
+  var testPrintArmed = false;
   $("btnTest").addEventListener("click", function () {
     hideWarn();
+    testPrintArmed = true;
     document.body.classList.add("test-print");
     window.print();
   });
+  window.addEventListener("beforeprint", function () {
+    if (!testPrintArmed) document.body.classList.remove("test-print");
+  });
   window.addEventListener("afterprint", function () {
+    testPrintArmed = false;
     document.body.classList.remove("test-print");
   });
 
@@ -801,8 +981,8 @@
 
   /* ---------- init ---------- */
   load();
-  buildGuides();
   fillForm();
+  applySize();
   render();
   fitPreview();
   window.addEventListener("resize", fitPreview);
