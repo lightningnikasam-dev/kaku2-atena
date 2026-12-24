@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>角2封筒 宛名印刷</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+    background: #f3f4f6;
+    color: #1a1a1a;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button, select, summary, input, textarea { font: inherit; min-height: 2.25rem; }
+  button { cursor: pointer; }
+
+  /* ---------- toolbar ---------- */
+  .toolbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+    background: #fff; border-bottom: 1px solid #d8dbe0;
+    padding: .5rem .9rem;
+  }
+  .toolbar .ttl { font-weight: 700; font-size: 1.02rem; margin-right: auto; }
+  .toolbar .ttl small { display: block; font-weight: 400; font-size: .72rem; color: #666; }
+  .btn {
+    border: 1.5px solid #1a1a1a; background: #fff; color: #1a1a1a;
+    border-radius: .5rem; padding: .45rem 1rem; font-weight: 700; font-size: .95rem;
+  }
+  .btn:hover { background: #f0f0f0; }
+  .btn-print { background: #1a1a1a; color: #fff; padding: .5rem 1.6rem; font-size: 1.05rem; }
+  .btn-print:hover { background: #333; }
+  .btn-test { border-style: dashed; font-weight: 600; }
+
+  /* ---------- layout ---------- */
+  main { display: grid; grid-template-columns: minmax(360px, 520px) 1fr; gap: 0; }
+  .form-col { padding: .8rem .9rem 1.2rem; }
+  .preview-col { display: flex; flex-direction: column; min-width: 0; }
+
+  @media (min-width: 901px) {
+    body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    main { flex: 1; min-height: 0; }
+    .form-col { overflow-y: auto; }
+    .preview-col { min-height: 0; }
+    .stage { flex: 1; min-height: 0; }
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- form ---------- */
+  fieldset { border: 1px solid #d8dbe0; border-radius: .7rem; background: #fff; margin: 0 0 .7rem; padding: .65rem .8rem .8rem; }
+  legend { font-weight: 700; font-size: .95rem; padding: 0 .35rem; }
+  .row { display: flex; gap: .55rem; margin-top: .5rem; }
+  .row:first-of-type { margin-top: .15rem; }
+  .field { display: flex; flex-direction: column; gap: .18rem; flex: 1; min-width: 0; }
+  .field label { font-size: .78rem; font-weight: 700; color: #444; }
+  .field input, .field select, .field textarea {
+    width: 100%; border: 1.5px solid #b9bec7; border-radius: .45rem;
+    padding: .42rem .6rem; font-size: 1rem; background: #fff; color: #1a1a1a;
+  }
+  .field textarea { resize: vertical; line-height: 1.5; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid #b91c1c; outline-offset: 0; border-color: #b91c1c; }
+  .w-postal { flex: 0 0 9.5rem; }
+  .w-hyoki { flex: 0 0 8.2rem; }
+
+  .seg { display: flex; border: 1.5px solid #b9bec7; border-radius: .45rem; overflow: hidden; }
+  .seg label {
+    position: relative;
+    flex: 1; text-align: center; padding: .42rem 0; font-size: .95rem; font-weight: 600;
+    cursor: pointer; background: #fff; color: #555; min-height: 2.25rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .seg label + label { border-left: 1px solid #d8dbe0; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: #1a1a1a; color: #fff; }
+  .seg label:has(input:focus-visible) { outline: 2px solid #b91c1c; outline-offset: -2px; }
+
+  .form-foot { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+  .btn-clear { border: 1.5px solid #b9bec7; background: #fff; border-radius: .5rem; padding: .4rem .9rem; font-weight: 600; }
+  .btn-clear:hover { border-color: #b91c1c; color: #b91c1c; }
+  .save-note { font-size: .74rem; color: #777; line-height: 1.45; flex: 1; min-width: 12rem; }
+  .undo-bar {
+    display: none; align-items: center; gap: .6rem; margin-top: .55rem;
+    background: #1a1a1a; color: #fff; border-radius: .5rem; padding: .45rem .8rem; font-size: .88rem;
+  }
+  .undo-bar.show { display: flex; }
+  .undo-bar button { background: none; border: none; color: #fca5a5; font-weight: 700; padding: .2rem .4rem; min-height: 2rem; }
+  .warn {
+    display: none; margin-top: .55rem; background: #fef2f2; border: 1px solid #fca5a5;
+    color: #991b1b; border-radius: .5rem; padding: .5rem .8rem; font-size: .88rem; font-weight: 600;
+  }
+  .warn.show { display: block; }
+
+  details.howto { background: #fff; border: 1px solid #d8dbe0; border-radius: .7rem; padding: .55rem .85rem; margin-top: .7rem; }
+  details.howto summary { font-weight: 700; font-size: .9rem; cursor: pointer; display: flex; align-items: center; }
+  details.howto ol { margin: .5rem 0 .3rem; padding-left: 1.3rem; font-size: .86rem; line-height: 1.65; color: #333; }
+
+  /* ---------- adjustment bars ---------- */
+  .adjust {
+    display: flex; align-items: center; gap: .45rem .8rem; flex-wrap: wrap;
+    background: #fff; border-bottom: 1px solid #d8dbe0; padding: .45rem .9rem;
+  }
+  .adjust .adj-ttl { font-weight: 700; font-size: .88rem; }
+  .adj-item { display: flex; align-items: center; gap: .35rem; font-size: .85rem; font-weight: 600; }
+  .adj-item input[type="range"] { width: 4.6rem; accent-color: #b91c1c; min-height: 2rem; }
+  .adj-item input[type="number"] {
+    width: 3.7rem; border: 1.5px solid #b9bec7; border-radius: .4rem; padding: .25rem .3rem; text-align: right;
+  }
+  .adj-item .unit { color: #777; font-weight: 400; font-size: .78rem; }
+  .btn-reset { border: 1px solid #b9bec7; background: #fff; border-radius: .45rem; padding: .3rem .7rem; font-size: .85rem; font-weight: 600; }
+
+  /* ---------- envelope preview / print ---------- */
+  .stage {
+    background: #dfe2e7; display: flex; align-items: center; justify-content: center;
+    padding: 1rem; overflow: hidden;
+  }
+  .scaler { position: relative; flex: none; }
+  .envelope {
+    position: absolute; top: 0; left: 0;
+    width: 240mm; height: 332mm;
+    background: #fff; color: #000; overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,.25);
+    transform-origin: top left;
+    font-family: "Yu Mincho", "Hiragino Mincho ProN", "Hiragino Mincho Pro", "MS PMincho", serif;
+    --fsz: 1; --dx: 0mm; --dy: 0mm;
+  }
+  .print-block { position: absolute; inset: 0; transform: translate(var(--dx), var(--dy)); }
+
+  /* pre-printed guides (preview + test print only, never normal print) */
+  .guides { position: absolute; inset: 0; pointer-events: none; }
+  .g-tsushin {
+    position: absolute; left: 16mm; top: 12mm;
+    writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap;
+    font-size: 4.8mm; letter-spacing: .9mm; color: #9a9a9a;
+  }
+  .g-box {
+    position: absolute; border: .45mm solid rgba(185,28,28,.55);
+    background: rgba(185,28,28,.03);
+  }
+  .g-hyphen {
+    position: absolute; height: .45mm; background: rgba(185,28,28,.55);
+  }
+  .g-band {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 46mm;
+    background: rgba(185,28,28,.13); border-top: .4mm dashed rgba(185,28,28,.4);
+  }
+  .g-logo {
+    position: absolute; left: 16mm; bottom: 15mm;
+    font-family: sans-serif; font-weight: 700; font-size: 6.5mm; letter-spacing: .5mm;
+    color: rgba(185,28,28,.55); white-space: nowrap;
+  }
+  .g-band-note {
+    position: absolute; right: 10mm; bottom: 6mm;
+    font-family: sans-serif; font-size: 3.6mm; color: rgba(185,28,28,.5); white-space: nowrap;
+  }
+
+  /* postal digits printed into the pre-printed boxes */
+  .p-digit {
+    position: absolute; transform: translate(-50%, -50%);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+    font-size: 8mm; font-weight: 700; line-height: 1; color: #000;
+  }
+  .p-digit.ph-digit { color: #c9ccd2; }
+
+  /* vertical columns, right to left: address, name, department */
+  .vcol {
+    position: absolute;
+    writing-mode: vertical-rl; text-orientation: upright;
+    white-space: nowrap; overflow: hidden;
+  }
+  .vcol .tcy { text-combine-upright: all; }
+  .env-addr1 { right: 30mm; top: 44mm; height: 230mm; font-weight: 600; }
+  .env-addr2 { right: 48mm; top: 44mm; height: 230mm; font-weight: 600; }
+  .env-name {
+    left: 50%; transform: translateX(-50%);
+    top: 70mm; height: 204mm; font-weight: 700;
+  }
+  .env-dept { right: calc(50% + 15mm); top: 106mm; height: 168mm; font-weight: 600; }
+  .env-note {
+    right: calc(100% - 26mm); top: 52mm; height: 226mm; font-weight: 600; display: none;
+  }
+  .env-hyoki {
+    position: absolute; left: 22mm; top: 178mm; display: none;
+    writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap;
+    border: .7mm solid #000; padding: 4mm 2.6mm;
+    font-size: calc(6.5mm * var(--fsz)); font-weight: 700; letter-spacing: 1.6mm;
+  }
+  .env-hyoki.on { display: block; }
+  .ph { color: #c9ccd2; }
+
+  .test-guides { display: none; position: absolute; inset: 0; pointer-events: none; font-family: sans-serif; }
+  .test-guides .inset { position: absolute; inset: 8mm; border: .35mm dashed #999; }
+  .test-guides .corner { position: absolute; width: 14mm; height: 14mm; border: 0 solid #666; }
+  .test-guides .c-tl { top: 0; left: 0; border-top-width: .6mm; border-left-width: .6mm; }
+  .test-guides .c-tr { top: 0; right: 0; border-top-width: .6mm; border-right-width: .6mm; }
+  .test-guides .c-bl { bottom: 0; left: 0; border-bottom-width: .6mm; border-left-width: .6mm; }
+  .test-guides .c-br { bottom: 0; right: 0; border-bottom-width: .6mm; border-right-width: .6mm; }
+  .test-guides .center-v { position: absolute; left: 50%; top: 0; bottom: 0; border-left: .3mm dashed #bbb; }
+  .test-guides .center-h { position: absolute; top: 50%; left: 0; right: 0; border-top: .3mm dashed #bbb; }
+  .test-guides .t-label {
+    position: absolute; top: 9.5mm; left: 0; right: 0; text-align: center;
+    font-size: 5mm; color: #888; letter-spacing: 1mm;
+  }
+
+  /* ---------- print ---------- */
+  @page { size: 240mm 332mm; margin: 0; }
+  @media print {
+    body { background: #fff; height: auto; overflow: visible; display: block; padding: 0; }
+    .toolbar, .form-col, .adjust { display: none !important; }
+    main { display: block; }
+    .preview-col { display: block; }
+    .stage { background: #fff; padding: 0; overflow: visible; display: block; }
+    .scaler { width: 240mm !important; height: 332mm !important; }
+    .envelope { transform: none !important; box-shadow: none; }
+    .guides, .test-guides, .ph, .ph-digit { display: none !important; }
+    body.test-print .guides { display: block !important; }
+    body.test-print .test-guides { display: block; }
+    body.test-print .ph { display: inline !important; color: #bbb; }
+    body.test-print .ph-digit { display: block !important; color: #bbb; }
+    body.test-print .g-tsushin { color: #aaa; }
+    body.test-print .g-box { border-color: #aaa; background: none; }
+    body.test-print .g-hyphen { background: #aaa; }
+    body.test-print .g-band { background: none; border-top: .4mm dashed #aaa; }
+    body.test-print .g-logo, body.test-print .g-band-note { color: #aaa; }
+  }
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <div class="ttl">📮 角2封筒 宛名印刷
+    <small>角形2号（240×332mm）・縦書き・印刷済み封筒用・1件ずつ</small>
+  </div>
+  <button type="button" class="btn btn-test" id="btnTest">📐 テスト印刷（位置確認）</button>
+  <button type="button" class="btn btn-print" id="btnPrint">🖨️ 印刷</button>
+</header>
+
+<main>
+  <section class="form-col">
+    <fieldset>
+      <legend>📮 宛先</legend>
+      <div class="row">
+        <div class="field w-postal">
+          <label for="rPostal">郵便番号</label>
+          <input id="rPostal" inputmode="numeric" autocomplete="off" placeholder="123-4567" maxlength="8">
+        </div>
+        <div class="field">
+          <label>敬称</label>
+          <div class="seg" role="radiogroup" aria-label="敬称">
+            <label><input type="radio" name="honor" value="御中" checked>御中</label>
+            <label><input type="radio" name="honor" value="様">様</label>
+            <label><input type="radio" name="honor" value="">なし</label>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="rAddr1">住所</label>
+          <input id="rAddr1" autocomplete="off" placeholder="都道府県・市区町村・番地">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="rAddr2">住所2（建物名・部屋番号）</label>
+          <input id="rAddr2" autocomplete="off" placeholder="○○ビル 3F">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="rName">宛名</label>
+          <input id="rName" autocomplete="off" placeholder="○○株式会社">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="rDept">部署・担当者（任意）</label>
+          <input id="rDept" autocomplete="off" placeholder="総務課 山田様">
+        </div>
+        <div class="field w-hyoki">
+          <label for="rHyoki">表記</label>
+          <select id="rHyoki">
+            <option value="">なし</option>
+            <option value="書類在中">書類在中</option>
+            <option value="親展">親展</option>
+            <option value="請求書在中">請求書在中</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="rNote">📝 任意文章（通信事務郵便の下・空欄なら印刷なし）</label>
+          <textarea id="rNote" rows="2" autocomplete="off" placeholder="例）○○の件につき送付いたします（改行すると次の列になります）"></textarea>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>住所の数字</label>
+          <div class="seg" role="radiogroup" aria-label="住所の数字">
+            <label><input type="radio" name="kanji" value="1" checked>漢数字（一二三）</label>
+            <label><input type="radio" name="kanji" value="0">算用数字（123）</label>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="form-foot">
+      <button type="button" class="btn-clear" id="btnClear">🧹 宛先を消す</button>
+      <p class="save-note">入力内容（宛先・位置設定）はこのブラウザにだけ保存されます。差出人・通信事務郵便・ロゴは封筒に印刷済みのため印刷しません。<span id="saveState"></span></p>
+    </div>
+    <div class="undo-bar" id="undoBar">宛先を消しました<button type="button" id="btnUndo">元に戻す</button></div>
+    <div class="warn" id="warn"></div>
+
+    <details class="howto">
+      <summary>🖨️ 印刷のしかた・位置合わせ</summary>
+      <ol>
+        <li>プリンターの用紙サイズを<b>角形2号（240×332mm）</b>にし、拡大・縮小なし（100%）・余白なしに近い設定にします。</li>
+        <li>封筒のセット向きはプリンターの説明書の封筒セット方法に従ってください。</li>
+        <li>まず<b>「テスト印刷」</b>を普通紙に出し、実物の封筒と重ねて、郵便番号の数字が赤い枠の中に入るか確認します。</li>
+        <li>数字だけずれている場合は<b>「郵便番号調整」</b>の上下・左右・間隔で合わせます。全体がずれている場合は<b>「全体調整」</b>の上下・左右で合わせます（設定は保存されます）。</li>
+        <li>位置が合ったら封筒をセットして「印刷」します。印刷されるのは郵便番号・住所・宛名・部署・表記・任意文章だけで、黒一色です。</li>
+        <li>この画面で印刷できない場合は、ブラウザで開き直して印刷してください。</li>
+      </ol>
+    </details>
+  </section>
+
+  <section class="preview-col">
+    <div class="adjust">
+      <span class="adj-ttl">📐 全体調整</span>
+      <span class="adj-item">上下
+        <input type="range" id="adjYRange" min="-20" max="20" step="0.5" value="0" aria-label="全体の上下位置（mm）">
+        <input type="number" id="adjYNum" min="-20" max="20" step="0.5" value="0" aria-label="全体の上下位置の数値（mm）"><span class="unit">mm</span>
+      </span>
+      <span class="adj-item">左右
+        <input type="range" id="adjXRange" min="-20" max="20" step="0.5" value="0" aria-label="全体の左右位置（mm）">
+        <input type="number" id="adjXNum" min="-20" max="20" step="0.5" value="0" aria-label="全体の左右位置の数値（mm）"><span class="unit">mm</span>
+      </span>
+      <span class="adj-item">文字
+        <input type="range" id="adjFRange" min="80" max="120" step="1" value="100" aria-label="文字サイズ（%）">
+        <input type="number" id="adjFNum" min="80" max="120" step="1" value="100" aria-label="文字サイズの数値（%）"><span class="unit">%</span>
+      </span>
+      <button type="button" class="btn-reset" id="btnAdjReset">位置を戻す</button>
+    </div>
+    <div class="adjust">
+      <span class="adj-ttl">〒 郵便番号調整</span>
+      <span class="adj-item">上下
+        <input type="range" id="adjPYRange" min="-10" max="10" step="0.5" value="0" aria-label="郵便番号の上下位置（mm）">
+        <input type="number" id="adjPYNum" min="-10" max="10" step="0.5" value="0" aria-label="郵便番号の上下位置の数値（mm）"><span class="unit">mm</span>
+      </span>
+      <span class="adj-item">左右
+        <input type="range" id="adjPXRange" min="-10" max="10" step="0.5" value="0" aria-label="郵便番号の左右位置（mm）">
+        <input type="number" id="adjPXNum" min="-10" max="10" step="0.5" value="0" aria-label="郵便番号の左右位置の数値（mm）"><span class="unit">mm</span>
+      </span>
+      <span class="adj-item">間隔
+        <input type="range" id="adjPitchRange" min="9.5" max="14" step="0.1" value="11.8" aria-label="郵便番号の数字の間隔（mm）">
+        <input type="number" id="adjPitchNum" min="9.5" max="14" step="0.1" value="11.8" aria-label="郵便番号の数字の間隔の数値（mm）"><span class="unit">mm</span>
+      </span>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="scaler" id="scaler">
+        <div class="envelope" id="envelope">
+          <div class="guides" aria-hidden="true">
+            <div class="g-tsushin">通信事務郵便</div>
+            <div id="gPostal"></div>
+            <div class="g-band">
+              <span class="g-logo">JP POST 郵便局</span>
+              <span class="g-band-note">印刷済み（印刷されません）</span>
+            </div>
+          </div>
+          <div class="print-block" id="printBlock">
+            <div id="envPostalDigits"></div>
+            <div class="vcol env-addr1" id="envAddr1"></div>
+            <div class="vcol env-addr2" id="envAddr2"></div>
+            <div class="vcol env-name" id="envName"></div>
+            <div class="vcol env-dept" id="envDept"></div>
+            <div class="vcol env-note" id="envNote"></div>
+            <div class="env-hyoki" id="envHyoki"></div>
+          </div>
+          <div class="test-guides" aria-hidden="true">
+            <div class="inset"></div>
+            <div class="center-v"></div><div class="center-h"></div>
+            <div class="corner c-tl"></div><div class="corner c-tr"></div>
+            <div class="corner c-bl"></div><div class="corner c-br"></div>
+            <div class="t-label">テスト印刷（位置確認用）</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var MM = 96 / 25.4;                 // CSS px per mm
+  var ENV_W = 240 * MM, ENV_H = 332 * MM;
+  var LS_KEY = "kaku2-envelope-v1";
+
+  /* assumed pre-printed postal boxes (from the envelope photo; adjustable) */
+  var P_LEFT = 134, P_TOP = 13, P_BOX_W = 10, P_BOX_H = 13;
+  var P_PITCH_DEF = 11.8, P_HYPHEN = 3.5;   // extra gap after the 3rd digit
+
+  function $(id) { return document.getElementById(id); }
+  var els = {
+    rPostal: $("rPostal"), rAddr1: $("rAddr1"), rAddr2: $("rAddr2"),
+    rName: $("rName"), rDept: $("rDept"), rHyoki: $("rHyoki"), rNote: $("rNote"),
+    envPostalDigits: $("envPostalDigits"), gPostal: $("gPostal"),
+    envAddr1: $("envAddr1"), envAddr2: $("envAddr2"),
+    envName: $("envName"), envDept: $("envDept"), envHyoki: $("envHyoki"), envNote: $("envNote"),
+    envelope: $("envelope"), scaler: $("scaler"), stage: $("stage"),
+    adjXRange: $("adjXRange"), adjXNum: $("adjXNum"),
+    adjYRange: $("adjYRange"), adjYNum: $("adjYNum"),
+    adjFRange: $("adjFRange"), adjFNum: $("adjFNum"),
+    adjPXRange: $("adjPXRange"), adjPXNum: $("adjPXNum"),
+    adjPYRange: $("adjPYRange"), adjPYNum: $("adjPYNum"),
+    adjPitchRange: $("adjPitchRange"), adjPitchNum: $("adjPitchNum"),
+    warn: $("warn"), undoBar: $("undoBar"), saveState: $("saveState")
+  };
+
+  var state = {
+    recipient: { postal: "", addr1: "", addr2: "", name: "", dept: "", honor: "御中", hyoki: "", note: "" },
+    kanji: true,
+    adjust: { dx: 0, dy: 0, fsz: 100, pdx: 0, pdy: 0, pitch: P_PITCH_DEF }
+  };
+
+  /* ---------- storage (sender data from the old version is dropped) ---------- */
+  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function load() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      if (saved.recipient) for (var k in state.recipient) if (typeof saved.recipient[k] === "string") state.recipient[k] = saved.recipient[k];
+      if (typeof saved.kanji === "boolean") state.kanji = saved.kanji;
+      if (saved.adjust) {
+        var a = saved.adjust;
+        if (isFinite(a.dx)) state.adjust.dx = clamp(a.dx, -20, 20);
+        if (isFinite(a.dy)) state.adjust.dy = clamp(a.dy, -20, 20);
+        if (isFinite(a.fsz)) state.adjust.fsz = clamp(a.fsz, 80, 120);
+        if (isFinite(a.pdx)) state.adjust.pdx = clamp(a.pdx, -10, 10);
+        if (isFinite(a.pdy)) state.adjust.pdy = clamp(a.pdy, -10, 10);
+        if (isFinite(a.pitch)) state.adjust.pitch = clamp(a.pitch, 9.5, 14);
+      }
+    } catch (e) { /* storage unavailable: run without persistence */ }
+  }
+  function save() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(state));
+      els.saveState.textContent = "（保存済）";
+    } catch (e) { els.saveState.textContent = ""; }
+  }
+
+  /* ---------- helpers ---------- */
+  function formatPostal(v) {
+    var d = String(v).replace(/\D/g, "").slice(0, 7);
+    return d.length > 3 ? d.slice(0, 3) + "-" + d.slice(3) : d;
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function honor() {
+    var r = document.querySelector('input[name="honor"]:checked');
+    return r ? r.value : "御中";
+  }
+  function kanjiMode() {
+    var r = document.querySelector('input[name="kanji"]:checked');
+    return !r || r.value === "1";
+  }
+
+  var KANJI_DIGITS = "〇一二三四五六七八九";
+  function normalizeChar(ch) {
+    var code = ch.charCodeAt(0);
+    if (code >= 0xFF10 && code <= 0xFF19) return String(code - 0xFF10); // fullwidth digit
+    if ("-‐‑‒–—―－−".indexOf(ch) >= 0) return "｜";                    // hyphen -> vertical bar
+    if (ch === " " || ch === "\t") return "　";                          // space -> fullwidth gap
+    return ch;
+  }
+  function isDigit(ch) { return ch >= "0" && ch <= "9"; }
+
+  /* vertical HTML: kanji digits, or 縦中横 digit groups when kanji is off */
+  function verticalHTML(text) {
+    var chars = String(text).split("").map(normalizeChar);
+    var out = "", i = 0;
+    while (i < chars.length) {
+      if (isDigit(chars[i])) {
+        var run = "";
+        while (i < chars.length && isDigit(chars[i])) { run += chars[i]; i++; }
+        if (state.kanji) {
+          out += esc(run.split("").map(function (d) { return KANJI_DIGITS[+d]; }).join(""));
+        } else {
+          out += '<span class="tcy">' + esc(run) + "</span>";
+        }
+      } else {
+        out += esc(chars[i]);
+        i++;
+      }
+    }
+    return out;
+  }
+  /* how many character-height units a vertical column takes */
+  function countUnits(text) {
+    var chars = String(text).split("").map(normalizeChar);
+    var units = 0, i = 0;
+    while (i < chars.length) {
+      if (isDigit(chars[i]) && !state.kanji) {
+        while (i < chars.length && isDigit(chars[i])) i++;
+        units += 1;                       // one 縦中横 group = one unit
+      } else {
+        units += 1;
+        i++;
+      }
+    }
+    return units;
+  }
+
+  /* ---------- vertical column sizing ---------- */
+  function columnSize(baseMm, availMm, lh, lsMm, units) {
+    var scale = state.adjust.fsz / 100;
+    var size = baseMm * scale;
+    if (units > 0) {
+      var maxByHeight = (availMm / units - lsMm * scale) / lh;
+      size = Math.min(size, maxByHeight);
+    }
+    return Math.max(size, 2.4);
+  }
+  function applyColumn(el, sizeMm, lh, lsMm) {
+    var scale = state.adjust.fsz / 100;
+    el.style.lineHeight = String(lh);
+    el.style.letterSpacing = (lsMm * scale) + "mm";
+    el.style.fontSize = sizeMm + "mm";
+    // safety net: shrink further if the browser still reports overflow
+    var size = sizeMm, guard = 0;
+    while (el.scrollHeight > el.clientHeight + 2 && size > 2.4 && guard < 24) {
+      size *= 0.95;
+      el.style.fontSize = size + "mm";
+      guard++;
+    }
+  }
+
+  /* ---------- postal guides + digits ---------- */
+  function boxLeft(i, pitch) {
+    return P_LEFT + i * pitch + (i >= 3 ? P_HYPHEN : 0);
+  }
+  function buildGuides() {
+    var html = "";
+    for (var i = 0; i < 7; i++) {
+      html += '<div class="g-box" style="left:' + boxLeft(i, P_PITCH_DEF) + "mm;top:" + P_TOP +
+              "mm;width:" + P_BOX_W + "mm;height:" + P_BOX_H + 'mm"></div>';
+    }
+    var hx = boxLeft(2, P_PITCH_DEF) + P_BOX_W + 0.6;
+    html += '<div class="g-hyphen" style="left:' + hx + "mm;top:" + (P_TOP + P_BOX_H / 2) +
+            "mm;width:" + (P_HYPHEN + P_PITCH_DEF - P_BOX_W - 1.2) + 'mm"></div>';
+    els.gPostal.innerHTML = html;
+  }
+  function renderPostal() {
+    var digits = state.recipient.postal.replace(/\D/g, "");
+    var placeholder = digits.length === 0;
+    if (placeholder) digits = "1234567";
+    var a = state.adjust, html = "";
+    for (var i = 0; i < digits.length && i < 7; i++) {
+      var cx = boxLeft(i, a.pitch) + P_BOX_W / 2 + a.pdx;
+      var cy = P_TOP + P_BOX_H / 2 + a.pdy;
+      html += '<span class="p-digit' + (placeholder ? " ph-digit" : "") +
+              '" style="left:' + cx + "mm;top:" + cy + 'mm">' + digits[i] + "</span>";
+    }
+    els.envPostalDigits.innerHTML = html;
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    var r = state.recipient, a = state.adjust;
+
+    renderPostal();
+
+    els.envHyoki.textContent = r.hyoki;
+    els.envHyoki.className = "env-hyoki" + (r.hyoki ? " on" : "");
+
+    // address: 住所1 rightmost column, 住所2 to its left; shared font size
+    var addrCols = [r.addr1, r.addr2].filter(function (s) { return s.trim() !== ""; });
+    if (addrCols.length === 0) {
+      els.envAddr1.innerHTML = '<span class="ph">住所</span>';
+      els.envAddr2.innerHTML = "";
+      applyColumn(els.envAddr1, columnSize(7.5, 230, 1.45, 0.4, 2), 1.45, 0.4);
+    } else {
+      var maxUnits = Math.max.apply(null, addrCols.map(countUnits));
+      var addrSize = columnSize(7.5, 230, 1.45, 0.4, maxUnits);
+      els.envAddr1.innerHTML = verticalHTML(addrCols[0]);
+      applyColumn(els.envAddr1, addrSize, 1.45, 0.4);
+      els.envAddr2.innerHTML = addrCols[1] ? verticalHTML(addrCols[1]) : "";
+      if (addrCols[1]) applyColumn(els.envAddr2, addrSize, 1.45, 0.4);
+    }
+
+    // name + honorific in one central column
+    if (r.name.trim() !== "") {
+      var nameText = r.name + (r.honor ? "　" + r.honor : "");
+      els.envName.innerHTML = verticalHTML(nameText);
+      applyColumn(els.envName, columnSize(13, 204, 1.3, 0.8, countUnits(nameText)), 1.3, 0.8);
+    } else {
+      els.envName.innerHTML = '<span class="ph">宛名</span>';
+      applyColumn(els.envName, columnSize(13, 204, 1.3, 0.8, 2), 1.3, 0.8);
+    }
+
+    // department: smaller column left of the name
+    if (r.dept.trim() !== "") {
+      els.envDept.innerHTML = verticalHTML(r.dept);
+      els.envDept.style.display = "block";
+      applyColumn(els.envDept, columnSize(7.5, 168, 1.4, 0.5, countUnits(r.dept)), 1.4, 0.5);
+    } else {
+      els.envDept.innerHTML = "";
+      els.envDept.style.display = "none";
+    }
+
+    // optional free text under the pre-printed 通信事務郵便 (top-left);
+    // empty = nothing printed. Lines become columns, right to left.
+    if (r.note.trim() !== "") {
+      var noteLines = r.note.replace(/\r\n?/g, "\n").split("\n");
+      els.envNote.innerHTML = noteLines.map(function (line) {
+        return line === "" ? "　" : verticalHTML(line);
+      }).join("<br>");
+      els.envNote.style.display = "block";
+      var noteAvail = r.hyoki ? 116 : 226; // stop above the 表記 box / red band
+      els.envNote.style.height = noteAvail + "mm";
+      var noteUnits = Math.max.apply(null, noteLines.map(countUnits).concat([1]));
+      var noteSize = columnSize(7, noteAvail, 1.45, 0.4, noteUnits);
+      noteSize = Math.min(noteSize, 22 / (noteLines.length * 1.5)); // fit left of the name
+      noteSize = Math.max(noteSize, 1.8);
+      els.envNote.style.lineHeight = "1.5";
+      els.envNote.style.letterSpacing = (0.4 * (a.fsz / 100)) + "mm";
+      els.envNote.style.fontSize = noteSize + "mm";
+      var nGuard = 0;
+      while (els.envNote.scrollHeight > els.envNote.clientHeight + 2 &&
+             noteSize > 1.8 && nGuard < 30) {
+        noteSize *= 0.95;
+        els.envNote.style.fontSize = noteSize + "mm";
+        nGuard++;
+      }
+    } else {
+      els.envNote.innerHTML = "";
+      els.envNote.style.display = "none";
+    }
+
+    els.envelope.style.setProperty("--dx", a.dx + "mm");
+    els.envelope.style.setProperty("--dy", a.dy + "mm");
+    els.envelope.style.setProperty("--fsz", String(a.fsz / 100));
+  }
+
+  /* ---------- preview scaling (print uses scale 1 via @media print) ---------- */
+  function fitPreview() {
+    var availW = els.stage.clientWidth - 32;
+    var scale = availW / ENV_W;
+    if (window.innerWidth > 900) {
+      var availH = els.stage.clientHeight - 32;
+      if (availH > 0) scale = Math.min(scale, availH / ENV_H);
+    }
+    scale = Math.max(scale, 0.05);
+    els.envelope.style.transform = "scale(" + scale + ")";
+    els.scaler.style.width = (ENV_W * scale) + "px";
+    els.scaler.style.height = (ENV_H * scale) + "px";
+  }
+
+  /* ---------- form <-> state ---------- */
+  function fillForm() {
+    var r = state.recipient, a = state.adjust;
+    els.rPostal.value = r.postal; els.rAddr1.value = r.addr1; els.rAddr2.value = r.addr2;
+    els.rName.value = r.name; els.rDept.value = r.dept; els.rHyoki.value = r.hyoki; els.rNote.value = r.note;
+    var radios = document.querySelectorAll('input[name="honor"]');
+    for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === r.honor;
+    var kradios = document.querySelectorAll('input[name="kanji"]');
+    for (var j = 0; j < kradios.length; j++) kradios[j].checked = (kradios[j].value === "1") === state.kanji;
+    els.adjXRange.value = a.dx; els.adjXNum.value = a.dx;
+    els.adjYRange.value = a.dy; els.adjYNum.value = a.dy;
+    els.adjFRange.value = a.fsz; els.adjFNum.value = a.fsz;
+    els.adjPXRange.value = a.pdx; els.adjPXNum.value = a.pdx;
+    els.adjPYRange.value = a.pdy; els.adjPYNum.value = a.pdy;
+    els.adjPitchRange.value = a.pitch; els.adjPitchNum.value = a.pitch;
+  }
+
+  function readForm() {
+    state.recipient.postal = els.rPostal.value;
+    state.recipient.addr1 = els.rAddr1.value;
+    state.recipient.addr2 = els.rAddr2.value;
+    state.recipient.name = els.rName.value;
+    state.recipient.dept = els.rDept.value;
+    state.recipient.hyoki = els.rHyoki.value;
+    state.recipient.note = els.rNote.value;
+    state.recipient.honor = honor();
+    state.kanji = kanjiMode();
+  }
+
+  function onInput() {
+    readForm();
+    hideWarn();
+    render();
+    save();
+  }
+
+  [els.rAddr1, els.rAddr2, els.rName, els.rDept, els.rNote]
+    .forEach(function (el) { el.addEventListener("input", onInput); });
+  els.rHyoki.addEventListener("change", onInput);
+  document.querySelectorAll('input[name="honor"], input[name="kanji"]').forEach(function (el) {
+    el.addEventListener("change", onInput);
+  });
+  els.rPostal.addEventListener("input", function () {
+    var formatted = formatPostal(els.rPostal.value);
+    if (formatted !== els.rPostal.value) els.rPostal.value = formatted;
+    onInput();
+  });
+
+  /* ---------- adjustment controls ---------- */
+  function bindAdjust(rangeEl, numEl, key, lo, hi) {
+    function apply(v, source) {
+      v = clamp(isFinite(v) ? v : 0, lo, hi);
+      state.adjust[key] = v;
+      if (source !== rangeEl) rangeEl.value = v;
+      if (source !== numEl) numEl.value = v;
+      render();
+      save();
+    }
+    rangeEl.addEventListener("input", function () { apply(parseFloat(rangeEl.value), rangeEl); });
+    numEl.addEventListener("input", function () { apply(parseFloat(numEl.value), numEl); });
+    numEl.addEventListener("change", function () { numEl.value = state.adjust[key]; });
+  }
+  bindAdjust(els.adjXRange, els.adjXNum, "dx", -20, 20);
+  bindAdjust(els.adjYRange, els.adjYNum, "dy", -20, 20);
+  bindAdjust(els.adjFRange, els.adjFNum, "fsz", 80, 120);
+  bindAdjust(els.adjPXRange, els.adjPXNum, "pdx", -10, 10);
+  bindAdjust(els.adjPYRange, els.adjPYNum, "pdy", -10, 10);
+  bindAdjust(els.adjPitchRange, els.adjPitchNum, "pitch", 9.5, 14);
+
+  $("btnAdjReset").addEventListener("click", function () {
+    state.adjust = { dx: 0, dy: 0, fsz: 100, pdx: 0, pdy: 0, pitch: P_PITCH_DEF };
+    fillForm(); render(); save();
+  });
+
+  /* ---------- clear recipient (with undo) ---------- */
+  var undoSnapshot = null, undoTimer = null;
+  $("btnClear").addEventListener("click", function () {
+    undoSnapshot = JSON.parse(JSON.stringify(state.recipient));
+    state.recipient = { postal: "", addr1: "", addr2: "", name: "", dept: "", honor: "御中", hyoki: "", note: "" };
+    fillForm(); render(); save(); hideWarn();
+    els.undoBar.className = "undo-bar show";
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(function () { els.undoBar.className = "undo-bar"; }, 12000);
+    els.rPostal.focus();
+  });
+  $("btnUndo").addEventListener("click", function () {
+    if (!undoSnapshot) return;
+    state.recipient = undoSnapshot;
+    undoSnapshot = null;
+    els.undoBar.className = "undo-bar";
+    fillForm(); render(); save();
+  });
+
+  /* ---------- print ---------- */
+  function showWarn(msg) { els.warn.textContent = msg; els.warn.className = "warn show"; }
+  function hideWarn() { els.warn.className = "warn"; }
+
+  $("btnPrint").addEventListener("click", function () {
+    readForm();
+    if (!state.recipient.name.trim() && !state.recipient.addr1.trim()) {
+      showWarn("宛名と住所が空です。入力してから印刷してください（位置確認は「テスト印刷」でできます）。");
+      els.rName.focus();
+      return;
+    }
+    var digits = state.recipient.postal.replace(/\D/g, "");
+    if (digits.length > 0 && digits.length < 7) {
+      showWarn("郵便番号が7桁になっていません。確認してから印刷してください。");
+      els.rPostal.focus();
+      return;
+    }
+    hideWarn();
+    document.body.classList.remove("test-print");
+    window.print();
+  });
+  $("btnTest").addEventListener("click", function () {
+    hideWarn();
+    document.body.classList.add("test-print");
+    window.print();
+  });
+  window.addEventListener("afterprint", function () {
+    document.body.classList.remove("test-print");
+  });
+
+  /* ---------- Enter moves to next field ---------- */
+  var order = [els.rPostal, els.rAddr1, els.rAddr2, els.rName, els.rDept, els.rHyoki];
+  order.forEach(function (el, i) {
+    el.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      var next = order[i + 1];
+      if (next) { next.focus(); if (next.select) next.select(); }
+      else $("btnPrint").focus();
+    });
+    el.addEventListener("focus", function () { if (el.select) el.select(); });
+  });
+
+  /* ---------- init ---------- */
+  load();
+  buildGuides();
+  fillForm();
+  render();
+  fitPreview();
+  window.addEventListener("resize", fitPreview);
+  if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(els.stage);
+})();
+</script>
+</body>
+</html>
