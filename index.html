@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
 <link rel="icon" href="data:," />
-<title>角2封筒 宛名印刷</title>
+<title>封筒宛名印刷（角2・長3）</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -131,8 +131,13 @@
   }
   .print-block { position: absolute; inset: 0; transform: translate(var(--dx), var(--dy)); }
 
-  /* pre-printed guides (preview + test print only, never normal print) */
+  /* Postal-box guide: the only guide shown in the screen preview (and in
+     test print). The other pre-printed artwork (通信事務郵便 / red band /
+     logo) is not drawn in the preview; those elements are kept only so
+     test print can show their position as plain outlines. None of the
+     guides ever reach normal print. */
   .guides { position: absolute; inset: 0; pointer-events: none; }
+  .g-tsushin, .g-band { display: none; }
   .g-tsushin {
     position: absolute; left: 16mm; top: 12mm;
     writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap;
@@ -171,7 +176,9 @@
     font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
     font-size: 8mm; font-weight: 700; line-height: 1; color: #000;
   }
-  .p-digit.ph-digit { color: #c9ccd2; }
+  /* grey placeholders （住所・宛名・1234567) are not shown in the screen
+     preview either; they appear only in test print (see @media print) */
+  .p-digit.ph-digit { display: none; color: #c9ccd2; }
 
   /* vertical columns, right to left: address, name, department */
   .vcol {
@@ -187,8 +194,10 @@
     top: 70mm; height: 204mm; font-weight: 700;
   }
   .env-dept { right: calc(50% + 15mm); top: 106mm; height: 168mm; font-weight: 600; }
+  /* starts well below the pre-printed 通信事務郵便 (which ends around
+     48mm) so the note never overlaps it */
   .env-note {
-    right: calc(100% - 26mm); top: 52mm; height: 226mm; font-weight: 600; display: none;
+    right: calc(100% - 26mm); top: 60mm; height: 218mm; font-weight: 600; display: none;
   }
   .env-hyoki {
     position: absolute; left: 22mm; top: 178mm; display: none;
@@ -197,7 +206,19 @@
     font-size: calc(6.5mm * var(--fsz)); font-weight: 700; letter-spacing: 1.6mm;
   }
   .env-hyoki.on { display: block; }
-  .ph { color: #c9ccd2; }
+  .ph { display: none; color: #c9ccd2; }
+
+  /* 長形3号 (120x235mm) profile: smaller postal digits, 表記 box and
+     test-print guide positions scaled to the narrower envelope.
+     Column positions/sizes for this profile are set from JS layout(). */
+  .envelope.env-small .p-digit { font-size: 5mm; }
+  .envelope.env-small .env-hyoki {
+    padding: 3mm 2mm; font-size: calc(5mm * var(--fsz)); letter-spacing: 1.2mm;
+  }
+  .envelope.env-small .g-tsushin-box { left: 7mm; top: 8mm; width: 7mm; height: 32mm; }
+  .envelope.env-small .g-band { height: 32mm; }
+  .envelope.env-small .g-logo { left: 10mm; bottom: 10mm; font-size: 4.5mm; }
+  .envelope.env-small .g-band-note { right: 6mm; bottom: 4mm; font-size: 2.8mm; }
 
   .test-guides { display: none; position: absolute; inset: 0; pointer-events: none; font-family: sans-serif; }
   .test-guides .inset { position: absolute; inset: 8mm; border: .35mm dashed #999; }
@@ -254,6 +275,7 @@
     body.test-print .g-box { border-color: #aaa; background: none !important; }
     body.test-print .g-hyphen { background: #aaa; }
     body.test-print .g-band {
+      display: block; /* hidden in the screen preview, shown here as an outline */
       background: none !important; border-top: .4mm dashed #aaa;
     }
   }
@@ -262,7 +284,7 @@
 <body>
 
 <header class="toolbar">
-  <div class="ttl">📮 角2封筒 宛名印刷
+  <div class="ttl">📮 封筒宛名印刷（角2・長3）
     <small><span id="sizeLabel">実測 240×330mm</span>・縦書き・印刷済み封筒用・1件ずつ</small>
   </div>
   <button type="button" class="btn btn-test" id="btnTest">📐 テスト印刷（位置確認）</button>
@@ -343,7 +365,8 @@
         <div class="field">
           <label for="sizePreset">サイズ</label>
           <select id="sizePreset">
-            <option value="measured" selected>実測 240×330mm（初期値）</option>
+            <option value="measured" selected>角2 実測 240×330mm（初期値）</option>
+            <option value="naga3">長形3号 120×235mm</option>
             <option value="kaku2">角形2号 240×332mm</option>
             <option value="kaku3">角形3号 216×277mm</option>
             <option value="kaku4">角形4号 197×267mm</option>
@@ -363,7 +386,7 @@
           <input id="sizeH" type="number" inputmode="decimal" min="80" max="600" step="0.5" value="330">
         </div>
       </div>
-      <p class="save-note" style="margin:.45rem 0 0">サイズが合わないときは封筒を実測して（横×縦mm）ここに合わせ、プリンターの用紙設定も同じサイズにしてください。設定はこのブラウザに保存されます。</p>
+      <p class="save-note" style="margin:.45rem 0 0">サイズが合わないときは封筒を実測して（横×縦mm）ここに合わせ、プリンターの用紙設定も同じサイズにしてください。長形3号は郵便番号枠を日本郵便の規格位置（上12mm・右8mm）で置いているので、実物でテスト印刷して確認してください。位置調整は角2用と長3用で別々に保存されます。</p>
     </fieldset>
 
     <div class="form-foot">
@@ -377,9 +400,9 @@
       <summary>🖨️ 印刷のしかた・位置合わせ</summary>
       <ol>
         <li>封筒は<b>手差しトレイに縦向き（長辺が縦）</b>でセットします。</li>
-        <li>プリンターの用紙設定は<b>240×330mmのカスタムサイズ</b>（なければ角形2号）・<b>縦向き・手差し</b>にし、倍率は<b>「実際のサイズ／100%」</b>（「用紙に合わせる」フィットはオフ）にします。フィットが入ると、わずかなサイズ差でも全体が縮小・拡大されて位置がずれます。</li>
+        <li>プリンターの用紙設定は選んだ封筒と同じサイズ（角2は<b>240×330mmのカスタムサイズ</b>、長形3号は<b>120×235mm</b>）・<b>縦向き・手差し</b>にし、倍率は<b>「実際のサイズ／100%」</b>（「用紙に合わせる」フィットはオフ）にします。フィットが入ると、わずかなサイズ差でも全体が縮小・拡大されて位置がずれます。</li>
         <li>印刷サイズが封筒と合わないときは、封筒を<b>実測（横×縦mm）</b>して「封筒サイズ」に合わせ、プリンターの用紙設定も同じサイズにしてください。</li>
-        <li>まず<b>「テスト印刷」</b>で上下（「↑ 上」マークが封筒の上辺）と郵便番号枠の位置を確認します。<b>逆さまに出たら、封筒を180度回してセットし直して</b>ください。テスト印刷でも「通信事務郵便」や下の「JP POST 郵便局」・赤帯は印刷されず、位置を示す薄い枠だけが出ます（画面プレビューの表示はガイドです）。</li>
+        <li>まず<b>「テスト印刷」</b>で上下（「↑ 上」マークが封筒の上辺）と郵便番号枠の位置を確認します。<b>逆さまに出たら、封筒を180度回してセットし直して</b>ください。テスト印刷でも「通信事務郵便」や下の「JP POST 郵便局」・赤帯は印刷されず、位置を示す薄い枠だけが出ます（画面プレビューでガイドとして表示されるのは郵便番号の枠だけです）。</li>
         <li>ずれたら<b>「全体調整」</b>（全体の上下・左右）と<b>「郵便番号調整」</b>（数字の上下・左右・間隔）で合わせます（設定は保存されます）。位置が合ったら「印刷」します。印刷されるのは郵便番号・住所・宛名・部署・表記・任意文章だけで、黒一色です。「通信事務郵便」・ロゴ・赤帯・郵便番号の枠は封筒に印刷済みのため、こちらからは印刷しません。</li>
       </ol>
     </details>
@@ -413,8 +436,8 @@
         <input type="number" id="adjPXNum" min="-10" max="10" step="0.5" value="0" aria-label="郵便番号の左右位置の数値（mm）"><span class="unit">mm</span>
       </span>
       <span class="adj-item">間隔
-        <input type="range" id="adjPitchRange" min="9.5" max="14" step="0.1" value="11.8" aria-label="郵便番号の数字の間隔（mm）">
-        <input type="number" id="adjPitchNum" min="9.5" max="14" step="0.1" value="11.8" aria-label="郵便番号の数字の間隔の数値（mm）"><span class="unit">mm</span>
+        <input type="range" id="adjPitchRange" min="6" max="14" step="0.1" value="11.8" aria-label="郵便番号の数字の間隔（mm）">
+        <input type="number" id="adjPitchNum" min="6" max="14" step="0.1" value="11.8" aria-label="郵便番号の数字の間隔の数値（mm）"><span class="unit">mm</span>
       </span>
     </div>
 
@@ -461,7 +484,8 @@
 
   /* envelope sizes; default is the measured real envelope 240x330mm */
   var SIZE_PRESETS = {
-    measured: { w: 240, h: 330, label: "実測 240×330mm" },
+    measured: { w: 240, h: 330, label: "角2 実測 240×330mm" },
+    naga3: { w: 120, h: 235, label: "長形3号 120×235mm" },
     kaku2: { w: 240, h: 332, label: "角形2号 240×332mm" },
     kaku3: { w: 216, h: 277, label: "角形3号 216×277mm" },
     kaku4: { w: 197, h: 267, label: "角形4号 197×267mm" },
@@ -469,11 +493,20 @@
     kaku6: { w: 162, h: 229, label: "角形6号 162×229mm" }
   };
 
-  /* assumed pre-printed postal boxes (from the envelope photo; adjustable).
-     Anchored from the top-right corner: on a 240mm-wide envelope the first
-     box starts at 134mm, i.e. 106mm from the right edge. */
-  var P_TOP = 13, P_BOX_W = 10, P_BOX_H = 13;
-  var P_PITCH_DEF = 11.8, P_HYPHEN = 3.5;   // extra gap after the 3rd digit
+  /* Assumed pre-printed postal boxes, per envelope profile.
+     large （角2): from the envelope photo; first box 106mm from the right
+     edge (134mm on a 240mm-wide envelope), boxes 10x13mm.
+     small （長形3号）: Japan Post standard frame for 定形 mail — top 12mm,
+     right 8mm, boxes 5.7x8mm, 47.7mm end to end, so the first box starts
+     55.7mm from the right edge; pitch 6.9 + 0.7 hyphen gap reproduces the
+     standard box offsets within 0.2mm. Confirm on the real envelope with
+     test print and fine-tune with the 郵便番号調整 controls. */
+  var POSTAL = {
+    large: { top: 13, boxW: 10, boxH: 13, fromRight: 106, hyphen: 3.5, pitchDef: 11.8 },
+    small: { top: 12, boxW: 5.7, boxH: 8, fromRight: 55.7, hyphen: 0.7, pitchDef: 6.9 }
+  };
+  function profileKey() { return state.size.w <= 150 ? "small" : "large"; }
+  function postalGeom() { return POSTAL[profileKey()]; }
 
   function $(id) { return document.getElementById(id); }
   var els = {
@@ -494,12 +527,19 @@
     sizeLabel: $("sizeLabel")
   };
 
+  function defaultAdjust(profile) {
+    return { dx: 0, dy: 0, fsz: 100, pdx: 0, pdy: 0, pitch: POSTAL[profile].pitchDef };
+  }
   var state = {
     recipient: { postal: "", addr1: "", addr2: "", name: "", dept: "", honor: "御中", hyoki: "", note: "" },
     kanji: true,
     size: { preset: "measured", w: 240, h: 330 },
-    adjust: { dx: 0, dy: 0, fsz: 100, pdx: 0, pdy: 0, pitch: P_PITCH_DEF }
+    /* position adjustments are kept per profile: the 角2 settings that
+       already print correctly must not be disturbed by 長3 tuning */
+    adjusts: { large: defaultAdjust("large"), small: defaultAdjust("small") },
+    adjust: null   // points at adjusts[profileKey()]
   };
+  state.adjust = state.adjusts.large;
 
   /* ---------- storage (sender data from the old version is dropped) ---------- */
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
@@ -520,15 +560,23 @@
           h: clamp(saved.size.h, 80, 600)
         };
       }
-      if (saved.adjust) {
-        var a = saved.adjust;
-        if (isFinite(a.dx)) state.adjust.dx = clamp(a.dx, -20, 20);
-        if (isFinite(a.dy)) state.adjust.dy = clamp(a.dy, -20, 20);
-        if (isFinite(a.fsz)) state.adjust.fsz = clamp(a.fsz, 80, 120);
-        if (isFinite(a.pdx)) state.adjust.pdx = clamp(a.pdx, -10, 10);
-        if (isFinite(a.pdy)) state.adjust.pdy = clamp(a.pdy, -10, 10);
-        if (isFinite(a.pitch)) state.adjust.pitch = clamp(a.pitch, 9.5, 14);
+      function loadAdjust(savedA, profile) {
+        if (!savedA) return;
+        var t = state.adjusts[profile];
+        if (isFinite(savedA.dx)) t.dx = clamp(savedA.dx, -20, 20);
+        if (isFinite(savedA.dy)) t.dy = clamp(savedA.dy, -20, 20);
+        if (isFinite(savedA.fsz)) t.fsz = clamp(savedA.fsz, 80, 120);
+        if (isFinite(savedA.pdx)) t.pdx = clamp(savedA.pdx, -10, 10);
+        if (isFinite(savedA.pdy)) t.pdy = clamp(savedA.pdy, -10, 10);
+        if (isFinite(savedA.pitch)) t.pitch = clamp(savedA.pitch, 6, 14);
       }
+      if (saved.adjusts) {
+        loadAdjust(saved.adjusts.large, "large");
+        loadAdjust(saved.adjusts.small, "small");
+      } else if (saved.adjust) {
+        loadAdjust(saved.adjust, "large");   // pre-長3 saves were all 角2
+      }
+      state.adjust = state.adjusts[profileKey()];
     } catch (e) { /* storage unavailable: run without persistence */ }
   }
   function save() {
@@ -627,8 +675,9 @@
 
   /* ---------- postal guides + digits ---------- */
   function boxLeft(i, pitch) {
-    var left = state.size.w - 106;    // anchored from the right edge
-    return left + i * pitch + (i >= 3 ? P_HYPHEN : 0);
+    var g = postalGeom();
+    var left = state.size.w - g.fromRight;   // anchored from the right edge
+    return left + i * pitch + (i >= 3 ? g.hyphen : 0);
   }
 
   /* ---------- envelope size ---------- */
@@ -647,43 +696,67 @@
     document.documentElement.style.setProperty("--env-h", h + "mm");
     pageStyle.textContent = "@page { size: " + w + "mm " + h + "mm; margin: 0; }";
     els.sizeLabel.textContent = sizeLabelText();
+    els.envelope.classList.toggle("env-small", profileKey() === "small");
     buildGuides();
   }
-  /* column geometry for the current height: tops scale with the envelope,
+  /* Column geometry per profile. large （角2): tops scale with the height,
      columns end 58mm above the bottom edge (above the pre-printed band),
-     matching the original 240x332 layout at that size */
+     matching the original 240x332 layout at that size — unchanged.
+     small （長形3号 120x235): narrower columns and type so address, name,
+     department and note sit side by side without overlapping; tops scale
+     from the 235mm height, columns end 38mm above the bottom. */
   function layout() {
-    var h = state.size.h, bottom = h - 58;
+    var h = state.size.h;
+    if (profileKey() === "small") {
+      var s = h / 235, sBottom = h - 38 * s;
+      var sAddrTop = 30 * s, sNameTop = 58 * s, sDeptTop = 85 * s;
+      var sHyokiTop = 136 * s, sNoteTop = 48 * s;
+      return {
+        addrTop: sAddrTop, addrH: sBottom - sAddrTop,
+        nameTop: sNameTop, nameH: sBottom - sNameTop,
+        deptTop: sDeptTop, deptH: sBottom - sDeptTop,
+        hyokiTop: sHyokiTop, hyokiLeft: 10,
+        addr1Right: 10, addr2Right: 22, deptGap: 11,
+        noteRight: 20, noteTop: sNoteTop,
+        noteH: Math.max(40, sBottom - sNoteTop),
+        noteHyokiH: Math.max(24, sHyokiTop - 8 - sNoteTop),
+        addrBase: 6, nameBase: 9.5, deptBase: 6, noteBase: 5.5, noteWidthCap: 14
+      };
+    }
+    var bottom = h - 58;
     var addrTop = 44 * h / 332, nameTop = 70 * h / 332;
     var deptTop = 106 * h / 332, hyokiTop = 178 * h / 332;
     return {
       addrTop: addrTop, addrH: bottom - addrTop,
       nameTop: nameTop, nameH: bottom - nameTop,
       deptTop: deptTop, deptH: bottom - deptTop,
-      hyokiTop: hyokiTop,
-      noteH: Math.max(40, h - 106),
-      noteHyokiH: Math.max(24, hyokiTop - 62)
+      hyokiTop: hyokiTop, hyokiLeft: 22,
+      addr1Right: 30, addr2Right: 48, deptGap: 15,
+      noteRight: 26, noteTop: 60,
+      noteH: Math.max(40, h - 114),
+      noteHyokiH: Math.max(24, hyokiTop - 70),
+      addrBase: 7.5, nameBase: 13, deptBase: 7.5, noteBase: 7, noteWidthCap: 22
     };
   }
   function buildGuides() {
-    var html = "";
+    var g = postalGeom(), html = "";
     for (var i = 0; i < 7; i++) {
-      html += '<div class="g-box" style="left:' + boxLeft(i, P_PITCH_DEF) + "mm;top:" + P_TOP +
-              "mm;width:" + P_BOX_W + "mm;height:" + P_BOX_H + 'mm"></div>';
+      html += '<div class="g-box" style="left:' + boxLeft(i, g.pitchDef) + "mm;top:" + g.top +
+              "mm;width:" + g.boxW + "mm;height:" + g.boxH + 'mm"></div>';
     }
-    var hx = boxLeft(2, P_PITCH_DEF) + P_BOX_W + 0.6;
-    html += '<div class="g-hyphen" style="left:' + hx + "mm;top:" + (P_TOP + P_BOX_H / 2) +
-            "mm;width:" + (P_HYPHEN + P_PITCH_DEF - P_BOX_W - 1.2) + 'mm"></div>';
+    var hx = boxLeft(2, g.pitchDef) + g.boxW + 0.6;
+    html += '<div class="g-hyphen" style="left:' + hx + "mm;top:" + (g.top + g.boxH / 2) +
+            "mm;width:" + Math.max(0.7, g.hyphen + g.pitchDef - g.boxW - 1.2) + 'mm"></div>';
     els.gPostal.innerHTML = html;
   }
   function renderPostal() {
     var digits = state.recipient.postal.replace(/\D/g, "");
     var placeholder = digits.length === 0;
     if (placeholder) digits = "1234567";
-    var a = state.adjust, html = "";
+    var a = state.adjust, g = postalGeom(), html = "";
     for (var i = 0; i < digits.length && i < 7; i++) {
-      var cx = boxLeft(i, a.pitch) + P_BOX_W / 2 + a.pdx;
-      var cy = P_TOP + P_BOX_H / 2 + a.pdy;
+      var cx = boxLeft(i, a.pitch) + g.boxW / 2 + a.pdx;
+      var cy = g.top + g.boxH / 2 + a.pdy;
       html += '<span class="p-digit' + (placeholder ? " ph-digit" : "") +
               '" style="left:' + cx + "mm;top:" + cy + 'mm">' + digits[i] + "</span>";
     }
@@ -696,10 +769,16 @@
     var L = layout();
 
     els.envAddr1.style.top = L.addrTop + "mm"; els.envAddr1.style.height = L.addrH + "mm";
+    els.envAddr1.style.right = L.addr1Right + "mm";
     els.envAddr2.style.top = L.addrTop + "mm"; els.envAddr2.style.height = L.addrH + "mm";
+    els.envAddr2.style.right = L.addr2Right + "mm";
     els.envName.style.top = L.nameTop + "mm"; els.envName.style.height = L.nameH + "mm";
     els.envDept.style.top = L.deptTop + "mm"; els.envDept.style.height = L.deptH + "mm";
+    els.envDept.style.right = "calc(50% + " + L.deptGap + "mm)";
     els.envHyoki.style.top = L.hyokiTop + "mm";
+    els.envHyoki.style.left = L.hyokiLeft + "mm";
+    els.envNote.style.top = L.noteTop + "mm";
+    els.envNote.style.right = "calc(100% - " + L.noteRight + "mm)";
 
     renderPostal();
 
@@ -711,10 +790,10 @@
     if (addrCols.length === 0) {
       els.envAddr1.innerHTML = '<span class="ph">住所</span>';
       els.envAddr2.innerHTML = "";
-      applyColumn(els.envAddr1, columnSize(7.5, L.addrH, 1.45, 0.4, 2), 1.45, 0.4);
+      applyColumn(els.envAddr1, columnSize(L.addrBase, L.addrH, 1.45, 0.4, 2), 1.45, 0.4);
     } else {
       var maxUnits = Math.max.apply(null, addrCols.map(countUnits));
-      var addrSize = columnSize(7.5, L.addrH, 1.45, 0.4, maxUnits);
+      var addrSize = columnSize(L.addrBase, L.addrH, 1.45, 0.4, maxUnits);
       els.envAddr1.innerHTML = verticalHTML(addrCols[0]);
       applyColumn(els.envAddr1, addrSize, 1.45, 0.4);
       els.envAddr2.innerHTML = addrCols[1] ? verticalHTML(addrCols[1]) : "";
@@ -725,17 +804,17 @@
     if (r.name.trim() !== "") {
       var nameText = r.name + (r.honor ? "　" + r.honor : "");
       els.envName.innerHTML = verticalHTML(nameText);
-      applyColumn(els.envName, columnSize(13, L.nameH, 1.3, 0.8, countUnits(nameText)), 1.3, 0.8);
+      applyColumn(els.envName, columnSize(L.nameBase, L.nameH, 1.3, 0.8, countUnits(nameText)), 1.3, 0.8);
     } else {
       els.envName.innerHTML = '<span class="ph">宛名</span>';
-      applyColumn(els.envName, columnSize(13, L.nameH, 1.3, 0.8, 2), 1.3, 0.8);
+      applyColumn(els.envName, columnSize(L.nameBase, L.nameH, 1.3, 0.8, 2), 1.3, 0.8);
     }
 
     // department: smaller column left of the name
     if (r.dept.trim() !== "") {
       els.envDept.innerHTML = verticalHTML(r.dept);
       els.envDept.style.display = "block";
-      applyColumn(els.envDept, columnSize(7.5, L.deptH, 1.4, 0.5, countUnits(r.dept)), 1.4, 0.5);
+      applyColumn(els.envDept, columnSize(L.deptBase, L.deptH, 1.4, 0.5, countUnits(r.dept)), 1.4, 0.5);
     } else {
       els.envDept.innerHTML = "";
       els.envDept.style.display = "none";
@@ -752,8 +831,8 @@
       var noteAvail = r.hyoki ? L.noteHyokiH : L.noteH; // stop above the 表記 box / red band
       els.envNote.style.height = noteAvail + "mm";
       var noteUnits = Math.max.apply(null, noteLines.map(countUnits).concat([1]));
-      var noteSize = columnSize(7, noteAvail, 1.45, 0.4, noteUnits);
-      noteSize = Math.min(noteSize, 22 / (noteLines.length * 1.5)); // fit left of the name
+      var noteSize = columnSize(L.noteBase, noteAvail, 1.45, 0.4, noteUnits);
+      noteSize = Math.min(noteSize, L.noteWidthCap / (noteLines.length * 1.5)); // fit left of the name
       noteSize = Math.max(noteSize, 1.8);
       els.envNote.style.lineHeight = "1.5";
       els.envNote.style.letterSpacing = (0.4 * (a.fsz / 100)) + "mm";
@@ -791,20 +870,24 @@
   }
 
   /* ---------- form <-> state ---------- */
-  function fillForm() {
-    var r = state.recipient, a = state.adjust;
-    els.rPostal.value = r.postal; els.rAddr1.value = r.addr1; els.rAddr2.value = r.addr2;
-    els.rName.value = r.name; els.rDept.value = r.dept; els.rHyoki.value = r.hyoki; els.rNote.value = r.note;
-    var radios = document.querySelectorAll('input[name="honor"]');
-    for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === r.honor;
-    var kradios = document.querySelectorAll('input[name="kanji"]');
-    for (var j = 0; j < kradios.length; j++) kradios[j].checked = (kradios[j].value === "1") === state.kanji;
+  function fillAdjust() {
+    var a = state.adjust;
     els.adjXRange.value = a.dx; els.adjXNum.value = a.dx;
     els.adjYRange.value = a.dy; els.adjYNum.value = a.dy;
     els.adjFRange.value = a.fsz; els.adjFNum.value = a.fsz;
     els.adjPXRange.value = a.pdx; els.adjPXNum.value = a.pdx;
     els.adjPYRange.value = a.pdy; els.adjPYNum.value = a.pdy;
     els.adjPitchRange.value = a.pitch; els.adjPitchNum.value = a.pitch;
+  }
+  function fillForm() {
+    var r = state.recipient;
+    els.rPostal.value = r.postal; els.rAddr1.value = r.addr1; els.rAddr2.value = r.addr2;
+    els.rName.value = r.name; els.rDept.value = r.dept; els.rHyoki.value = r.hyoki; els.rNote.value = r.note;
+    var radios = document.querySelectorAll('input[name="honor"]');
+    for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === r.honor;
+    var kradios = document.querySelectorAll('input[name="kanji"]');
+    for (var j = 0; j < kradios.length; j++) kradios[j].checked = (kradios[j].value === "1") === state.kanji;
+    fillAdjust();
     els.sizePreset.value = state.size.preset;
     els.sizeW.value = state.size.w;
     els.sizeH.value = state.size.h;
@@ -843,6 +926,13 @@
 
   /* ---------- envelope size controls ---------- */
   function onSizeChanged() {
+    /* crossing between 角2 and 長3 widths swaps in that profile's own
+       position adjustments (incl. postal pitch) */
+    var profile = profileKey();
+    if (state.adjust !== state.adjusts[profile]) {
+      state.adjust = state.adjusts[profile];
+      fillAdjust();
+    }
     applySize();
     render();
     fitPreview();
@@ -900,10 +990,12 @@
   bindAdjust(els.adjFRange, els.adjFNum, "fsz", 80, 120);
   bindAdjust(els.adjPXRange, els.adjPXNum, "pdx", -10, 10);
   bindAdjust(els.adjPYRange, els.adjPYNum, "pdy", -10, 10);
-  bindAdjust(els.adjPitchRange, els.adjPitchNum, "pitch", 9.5, 14);
+  bindAdjust(els.adjPitchRange, els.adjPitchNum, "pitch", 6, 14);
 
   $("btnAdjReset").addEventListener("click", function () {
-    state.adjust = { dx: 0, dy: 0, fsz: 100, pdx: 0, pdy: 0, pitch: P_PITCH_DEF };
+    var profile = profileKey();
+    state.adjusts[profile] = defaultAdjust(profile);
+    state.adjust = state.adjusts[profile];
     fillForm(); render(); save();
   });
 
